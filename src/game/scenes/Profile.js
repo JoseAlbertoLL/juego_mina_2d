@@ -30,11 +30,14 @@ export class Profile extends Scene {
             return;
         }
 
+        this.historyItems = [];
+        this.events.once('shutdown', () => this.clearHistoryItems());
+
         this.cameras.main.setBackgroundColor('#171811');
         this.drawBackground();
-        this.add.rectangle(480, 270, 730, 430, 0x211f19, 0.96)
+        this.add.rectangle(480, 270, 750, 470, 0x211f19, 0.96)
             .setStrokeStyle(1, 0x89764c, 0.95);
-        this.add.text(480, 84, 'PERFIL DEL MINERO', {
+        this.add.text(480, 66, 'PERFIL DEL MINERO', {
             fontFamily: 'Arial, sans-serif',
             fontSize: '30px',
             fontStyle: 'bold',
@@ -42,57 +45,50 @@ export class Profile extends Scene {
             letterSpacing: 2
         }).setOrigin(0.5);
 
-        this.avatar = this.add.circle(220, 166, 35, 0x473b28).setStrokeStyle(2, 0xa5864f);
-        this.avatarLetter = this.add.text(220, 166, '', {
+        this.avatar = this.add.circle(220, 142, 35, 0x473b28).setStrokeStyle(2, 0xa5864f);
+        this.avatarLetter = this.add.text(220, 142, '', {
             fontFamily: 'Arial, sans-serif',
             fontSize: '28px',
             fontStyle: 'bold',
             color: '#e8ca85'
         }).setOrigin(0.5);
-        this.add.text(282, 139, 'USUARIO', {
+        this.add.text(282, 115, 'USUARIO', {
             fontFamily: 'Arial, sans-serif',
             fontSize: '11px',
             fontStyle: 'bold',
             color: '#a99b78',
             letterSpacing: 2
         });
-        this.aliasText = this.add.text(282, 162, '', {
+        this.aliasText = this.add.text(282, 136, '', {
             fontFamily: 'Arial, sans-serif',
             fontSize: '23px',
             fontStyle: 'bold',
             color: '#f5ead1'
         });
-        this.createdText = this.add.text(282, 193, '', {
+        this.createdText = this.add.text(282, 166, '', {
             fontFamily: 'Arial, sans-serif',
             fontSize: '12px',
             color: '#c4b998'
         });
-        this.recordText = this.add.text(282, 215, '', {
+        this.recordText = this.add.text(282, 186, '', {
             fontFamily: 'Arial, sans-serif',
             fontSize: '12px',
             color: '#e8ca85'
         });
 
-        this.add.rectangle(480, 247, 590, 1, 0x65583d, 0.8);
-        this.statusText = this.add.text(480, 267, 'Cargando perfil e historial…', {
+        this.add.rectangle(480, 206, 620, 1, 0x65583d, 0.8);
+        this.statusText = this.add.text(480, 222, 'Cargando perfil e historial…', {
             fontFamily: 'Arial, sans-serif',
             fontSize: '12px',
             color: '#c4b998',
             align: 'center',
             wordWrap: { width: 610 }
         }).setOrigin(0.5);
-        this.historyText = this.add.text(480, 286, '', {
-            fontFamily: 'Arial, sans-serif',
-            fontSize: '12px',
-            color: '#d8d0bc',
-            align: 'center',
-            lineSpacing: 3
-        }).setOrigin(0.5, 0);
 
-        this.makeButton(280, 399, 'CAMBIAR ALIAS', () => this.showAliasForm(), false, 210);
-        this.makeButton(510, 399, 'CAMBIAR CONTRASEÑA', () => this.showPasswordForm(), false, 240);
-        this.makeButton(745, 399, 'CERRAR SESIÓN', () => this.endSession(), false, 180);
-        this.makeButton(480, 467, 'VOLVER', () => this.scene.start('MainMenu'), true, 180);
+        this.makeButton(270, 422, 'CAMBIAR ALIAS', () => this.showAliasForm(), false, 200);
+        this.makeButton(495, 422, 'CAMBIAR CONTRASEÑA', () => this.showPasswordForm(), false, 235);
+        this.makeButton(725, 422, 'CERRAR SESIÓN', () => this.endSession(), false, 175);
+        this.makeButton(480, 482, 'VOLVER', () => this.scene.start('MainMenu'), true, 180);
         this.loadProfile();
     }
 
@@ -105,8 +101,8 @@ export class Profile extends Scene {
             if (!this.scene.isActive()) return;
             this.player = updateCurrentPlayer(profile);
             this.updateProfileDisplay();
-            this.historyText.setText(this.formatGames(games));
-            this.statusText.setText(`ÚLTIMAS ${games.length} PARTIDAS`);
+            this.statusText.setText(`ÚLTIMAS ${Math.min(games.length, 10)} PARTIDAS`);
+            this.renderGames(games);
         } catch (error) {
             if (this.scene.isActive()) {
                 this.statusText.setColor('#ff9a82').setText(error.message);
@@ -124,12 +120,47 @@ export class Profile extends Scene {
         this.recordText.setText(record);
     }
 
-    formatGames(games) {
-        if (!games.length) return 'Todavía no tienes partidas registradas.';
-        return games.slice(0, 10).map((game) => {
-            const date = this.formatDate(game.fecha);
-            return `${date}   ·   ${Number(game.puntuacion) || 0} pts`;
-        }).join('\n');
+    clearHistoryItems() {
+        this.historyItems.forEach((item) => item.destroy());
+        this.historyItems = [];
+    }
+
+    renderGames(games) {
+        this.clearHistoryItems();
+
+        if (!games.length) {
+            const emptyText = this.add.text(480, 315, 'Todavía no tienes partidas registradas.', {
+                fontFamily: 'Arial, sans-serif',
+                fontSize: '12px',
+                color: '#d8d0bc'
+            }).setOrigin(0.5);
+            this.historyItems.push(emptyText);
+            return;
+        }
+
+        const startY = 240;
+        const rowHeight = 14.5;
+
+        games.slice(0, 10).forEach((game, index) => {
+            const y = startY + index * rowHeight;
+            const date = this.formatShortDate(game.fecha);
+            const points = `${Number(game.puntuacion) || 0} pts`;
+
+            const dateText = this.add.text(375, y, date, {
+                fontFamily: 'Arial, sans-serif',
+                fontSize: '11px',
+                color: '#d8d0bc'
+            }).setOrigin(0, 0.5);
+
+            const scoreText = this.add.text(585, y, points, {
+                fontFamily: 'Arial, sans-serif',
+                fontSize: '11px',
+                fontStyle: 'bold',
+                color: '#f5ead1'
+            }).setOrigin(1, 0.5);
+
+            this.historyItems.push(dateText, scoreText);
+        });
     }
 
     showAliasForm() {
@@ -272,6 +303,16 @@ export class Profile extends Scene {
         const date = new Date(value);
         if (Number.isNaN(date.getTime())) return 'fecha no disponible';
         return new Intl.DateTimeFormat('es-MX', { dateStyle: 'long' }).format(date);
+    }
+
+    formatShortDate(value) {
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return 'Fecha no disp.';
+        return new Intl.DateTimeFormat('es-MX', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric'
+        }).format(date);
     }
 
     makeButton(x, y, label, callback, primary, width = 250, container = null) {
