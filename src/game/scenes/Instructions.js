@@ -49,6 +49,7 @@ export class Instructions extends Scene {
         });
 
         this.makeButton(480, 432, '¡A LA MINA!', () => {
+            this.scene.stop('Game');
             this.scene.start('Game', { playerName: this.playerName });
         }, true);
         this.makeButton(480, 487, 'VOLVER', () => this.scene.start('MainMenu'), false);

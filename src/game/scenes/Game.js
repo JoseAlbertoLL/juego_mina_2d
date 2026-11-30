@@ -638,6 +638,7 @@ export class Game extends Scene {
     endGame() {
         if (this.isGameOver) return;
         this.isGameOver = true;
+        this.shutdownGame();
         const time = Math.floor(this.elapsed);
         const score = 10 * time + 100 * this.lives + 25 * this.birdsDefeated;
         this.scene.start('GameOver', {
@@ -655,6 +656,7 @@ export class Game extends Scene {
             this.pointerShootHandler = null;
         }
         this.birdTimer?.remove();
+        this.birdTimer = null;
         this.reloadTimer?.remove();
         this.reloadTimer = null;
         this.reloadAt = null;
