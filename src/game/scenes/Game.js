@@ -48,6 +48,8 @@ export class Game extends Scene {
         this.ammoMax = 5;
         this.ammo = this.ammoMax;
         this.speed = 210;
+        this.difficulty = 0;
+        this.difficultyLevel = 0;
         this.invulnerableUntil = 0;
         this.isGameOver = false;
         this.platforms = [];
@@ -264,16 +266,29 @@ export class Game extends Scene {
         if (this.isGameOver) return;
 
         this.elapsed += delta / 1000;
-        this.speed = Math.min(210 + this.elapsed * 2.2, 390);
+
+        // Dificultad progresiva
+        this.difficultyLevel = Math.min(
+            Math.floor(this.elapsed / 20),
+            5
+        );
+
+        this.difficulty = this.difficultyLevel / 5;
+
+        // Velocidad progresiva del escenario
+        this.speed = 210 + (this.difficultyLevel * 28);
+
         this.wheelRotation += delta * (this.speed / 130);
         this.updateScenery(delta);
 
         if (Phaser.Input.Keyboard.JustDown(this.jumpKey) || Phaser.Input.Keyboard.JustDown(this.keys.up)) {
             this.jump();
         }
+
         if (Phaser.Input.Keyboard.JustDown(this.fireKey)) {
             this.shoot(WIDTH, this.player.y - 20);
         }
+
         if (this.pauseKeys.some((key) => Phaser.Input.Keyboard.JustDown(key))) {
             this.pauseGame();
             return;
@@ -310,8 +325,13 @@ export class Game extends Scene {
 
         const lastPlatform = this.platforms[this.platforms.length - 1];
         if (lastPlatform && lastPlatform.x + lastPlatform.width < WIDTH + 280) {
-            const nextWidth = Phaser.Math.Between(520, 670) - Math.min(65, this.elapsed * 0.8);
-            const gap = Phaser.Math.Between(105, 132);
+            // Las plataformas se acortan progresivamente
+            const nextWidth = Phaser.Math.Between(520, 670)
+                - (this.difficulty * 45);
+
+            // Los huecos se vuelven más grandes progresivamente
+            const gap = Phaser.Math.Between(105, 132)
+                + (this.difficulty * 30);
             const nextX = lastPlatform.x + lastPlatform.width + gap;
             const nextTopY = Phaser.Math.Clamp(
                 lastPlatform.endY + Phaser.Math.Between(-28, 28),
@@ -472,11 +492,13 @@ export class Game extends Scene {
     }
 
     updateBirds(delta) {
-        const difficulty = Math.min(this.elapsed / 95, 1);
-        this.birdTimer.delay = Math.max(1050, 2500 - this.elapsed * 18);
+        // Menor intervalo entre apariciones conforme aumenta la dificultad
+        this.birdTimer.delay = 2500 - (this.difficulty * 900);
 
         this.birds.forEach((bird) => {
-            bird.body.x -= (this.speed + 60 + difficulty * 40) * (delta / 1000);
+            bird.body.x -= (
+                this.speed + 60 + this.difficulty * 60
+            ) * (delta / 1000);
             bird.body.body.updateFromGameObject();
             bird.phase += delta * 0.012;
 
@@ -647,6 +669,13 @@ export class Game extends Scene {
         const seconds = Math.floor(this.elapsed);
         const currentScore = seconds * 10 + this.lives * 100 + this.birdsDefeated * 25;
         const hearts = '♥'.repeat(this.lives) + '♡'.repeat(3 - this.lives);
+
+        this.statsText.setText(`${hearts}   ${this.formatTime(seconds)}   ${currentScore} PTS`);
+
+        this.difficultyText?.setText(
+            `PELIGRO ${this.difficultyLevel + 1}/6`
+        );
+
         this.statsText.setText(`${hearts}   ${this.formatTime(seconds)}   ${currentScore} PTS`);
         if (this.ammoText) {
             this.ammoText.setText(`BALAS ${this.ammo}/${this.ammoMax}`);
