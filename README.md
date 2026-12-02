@@ -1,4 +1,4 @@
-# ⛏️ Mine Cart Adventure
+# DUSTY
 
 ## 1. Descripción del proyecto y participantes
 
