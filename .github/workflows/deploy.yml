@@ -3,7 +3,8 @@ name: Deploy DUSTY to GitHub Pages
 
 on:
   push:
-    branches: [main, master]
+    branches:
+      - feature/integracion-api
   workflow_dispatch:
 
 permissions:
