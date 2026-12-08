@@ -39,6 +39,22 @@ export class Game extends Scene {
     }
 
     create() {
+
+        // Música y sonidos ambientales
+        this.music = this.sound.add('musica_fondo_partida', {
+            loop: true,
+            volume: 0.35
+        });
+
+        this.cartSound = this.sound.add('carrito_moviendose', {
+            loop: true,
+            volume: 0.25
+        });
+
+        this.music.play();
+        this.cartSound.play();
+
+
         this.cameras.main.setBackgroundColor('#240805');
         this.physics.world.setBounds(0, 0, WIDTH, HEIGHT);
 
@@ -83,7 +99,18 @@ export class Game extends Scene {
         this.events.once('shutdown', this.shutdownGame, this);
     }
 
+    pauseAudio() {
+        this.music?.pause();
+        this.cartSound?.pause();
+    }
+
+    resumeAudio() {
+        this.music?.resume();
+        this.cartSound?.resume();
+    }
+
     createPlayer() {
+        this.wasGrounded = true;
         this.player = this.add.rectangle(PLAYER_X, INITIAL_GROUND_Y - 25, 82, 50, 0xffffff, 0);
         this.physics.add.existing(this.player);
         this.player.body.setCollideWorldBounds(false);
@@ -264,6 +291,11 @@ export class Game extends Scene {
 
     update(time, delta) {
         if (this.isGameOver) return;
+
+        if (!this.wasGrounded && this.player.body.blocked.down) {
+            this.wasGrounded = true;
+            this.sound.play('carrito_aterrizar', { volume: 0.5 });
+        }
 
         this.elapsed += delta / 1000;
 
@@ -580,15 +612,21 @@ export class Game extends Scene {
         this.birdGroup.add(body);
         const visual = this.add.graphics().setDepth(6);
         this.birds.push({ body, visual, phase: Math.random() * Math.PI * 2 });
+        this.sound.play('enemigo_volar', { volume: 0.25 });
     }
 
     jump() {
         if (!this.player?.body || !this.player.body.blocked.down) return;
+
         this.player.body.setVelocityY(-650);
+        this.wasGrounded = false;
+
+        this.sound.play('carrito_salta', { volume: 0.5 });
     }
 
     shoot(targetX, targetY) {
         if (this.isGameOver || this.ammo <= 0) return;
+        this.sound.play('disparo_jugador', { volume: 0.4 });
         this.weaponAngle = Phaser.Math.Clamp(
             Phaser.Math.Angle.Between(this.player.x, this.player.y - 30, targetX, targetY),
             -Math.PI * 0.68,
@@ -658,6 +696,7 @@ export class Game extends Scene {
         bird.visual.destroy();
 
         this.lives = Math.max(0, this.lives - 1);
+        this.sound.play('jugador_daño', { volume: 0.6 });
         this.invulnerableUntil = this.elapsed * 1000 + 1300;
         this.cameras.main.shake(180, 0.008);
         this.updateHud();
@@ -675,7 +714,7 @@ export class Game extends Scene {
         this.difficultyText?.setText(
             `PELIGRO ${this.difficultyLevel + 1}/6`
         );
-
+        
         this.statsText.setText(`${hearts}   ${this.formatTime(seconds)}   ${currentScore} PTS`);
         if (this.ammoText) {
             this.ammoText.setText(`BALAS ${this.ammo}/${this.ammoMax}`);
@@ -706,6 +745,7 @@ export class Game extends Scene {
     }
 
     pauseGame() {
+        this.pauseAudio();
         this.scene.pause();
         this.scene.launch('Pause');
     }
@@ -735,5 +775,11 @@ export class Game extends Scene {
         this.reloadTimer?.remove();
         this.reloadTimer = null;
         this.reloadAt = null;
+
+        this.music?.stop();
+        this.cartSound?.stop();
+
+        this.music?.destroy();
+        this.cartSound?.destroy();
     }
 }

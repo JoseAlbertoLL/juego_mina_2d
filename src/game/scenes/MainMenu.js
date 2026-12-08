@@ -24,6 +24,12 @@ export class MainMenu extends Scene {
 
     create() {
         this.isBusy = false;
+        this.menuMusic = this.sound.add('musica_menu', {
+            loop: true,
+            volume: 0.35
+        });
+
+        this.menuMusic.play();
         this.player = getCurrentPlayer();
         this.drawBackdrop();
         this.add.text(480, 92, 'DUSTY', {
@@ -180,6 +186,9 @@ export class MainMenu extends Scene {
     }
 
     onShutdown() {
+        this.menuMusic?.stop();
+        this.menuMusic?.destroy();
+
         this.aliasInput?.destroy();
         this.passwordInput?.destroy();
     }
