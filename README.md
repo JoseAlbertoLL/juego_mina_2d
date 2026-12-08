@@ -179,4 +179,6 @@ Los recursos gráficos, efectos de sonido y demás materiales externos utilizado
   
 ---
 
+Link del juego: https://josealbertoll.github.io/juego_mina_2d/
+
 **Proyecto académico de desarrollo de videojuegos 2D.**
