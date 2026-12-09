@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-    base: './',
+    base: '/juego_mina_2d/',
     build: {
         rollupOptions: {
             output: {

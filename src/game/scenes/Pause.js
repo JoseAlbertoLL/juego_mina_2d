@@ -38,6 +38,10 @@ export class Pause extends Scene {
     }
 
     resumeGame() {
+        const game = this.scene.get('Game');
+
+        game.resumeAudio();
+
         this.scene.resume('Game');
         this.scene.stop();
     }

@@ -27,12 +27,26 @@ export class Preloader extends Scene
         });
     }
 
-    preload ()
-    {
-        //  Load the assets for the game - Replace with your own assets
+    preload() {
         this.load.setPath('assets');
 
         this.load.image('logo', 'logo.png');
+
+        // Los audios están en public/audio/
+        // Reiniciamos la ruta para que Phaser los encuentre.
+        this.load.setPath('');
+
+        this.load.audio('carrito_aterrizar', 'audio/carrito_aterrizar.mp3');
+        this.load.audio('carrito_moviendose', 'audio/carrito_moviendose.mp3');
+        this.load.audio('carrito_salta', 'audio/carrito_salta.mp3');
+
+        this.load.audio('disparo_jugador', 'audio/disparo_jugador.mp3');
+        this.load.audio('enemigo_disparo', 'audio/enemigo_disparo.mp3');
+        this.load.audio('enemigo_volar', 'audio/enemigo_volar.mp3');
+        this.load.audio('jugador_daño', 'audio/jugador_daño.mp3');
+
+        this.load.audio('musica_fondo_partida', 'audio/musica_fondo_partida.mp3');
+        this.load.audio('musica_menu', 'audio/musica_menu.mp3');
     }
 
     create ()

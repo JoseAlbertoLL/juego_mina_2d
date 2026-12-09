@@ -6,6 +6,29 @@ const HEIGHT = 540;
 const PLAYER_X = 220;
 const INITIAL_GROUND_Y = 450;
 
+// Paleta inspirada en el boceto
+const PALETTE = {
+    bgDark: 0x240805,
+    bgStripe: 0x5c2920,
+    bgStripeBright: 0x7a3b30,
+    sandMain: 0xd39463,
+    sandDark: 0xb97848,
+    hazardRed: 0x9c3923,
+    railGrey: 0x6b7075,
+    railDark: 0x464a4e,
+    cartBody: 0x45474a,
+    cartRim: 0x2c2e30,
+    spokeDark: 0x1a1b1d,
+    hatTan: 0xc4905e,
+    skinWarm: 0xd89970,
+    shirtRed: 0xb82520,
+    shirtCheck: 0xf7e7e2,
+    batBlue: 0x1d49b8,
+    batWing: 0x6f28d9,
+    batWingEdge: 0x2548c4,
+    fangWhite: 0xffffff
+};
+
 export class Game extends Scene {
     constructor() {
         super('Game');
@@ -16,7 +39,23 @@ export class Game extends Scene {
     }
 
     create() {
-        this.cameras.main.setBackgroundColor('#131820');
+
+        // Música y sonidos ambientales
+        this.music = this.sound.add('musica_fondo_partida', {
+            loop: true,
+            volume: 0.35
+        });
+
+        this.cartSound = this.sound.add('carrito_moviendose', {
+            loop: true,
+            volume: 0.25
+        });
+
+        this.music.play();
+        this.cartSound.play();
+
+
+        this.cameras.main.setBackgroundColor('#240805');
         this.physics.world.setBounds(0, 0, WIDTH, HEIGHT);
 
         this.elapsed = 0;
@@ -25,6 +64,8 @@ export class Game extends Scene {
         this.ammoMax = 5;
         this.ammo = this.ammoMax;
         this.speed = 210;
+        this.difficulty = 0;
+        this.difficultyLevel = 0;
         this.invulnerableUntil = 0;
         this.isGameOver = false;
         this.platforms = [];
@@ -58,7 +99,18 @@ export class Game extends Scene {
         this.events.once('shutdown', this.shutdownGame, this);
     }
 
+    pauseAudio() {
+        this.music?.pause();
+        this.cartSound?.pause();
+    }
+
+    resumeAudio() {
+        this.music?.resume();
+        this.cartSound?.resume();
+    }
+
     createPlayer() {
+        this.wasGrounded = true;
         this.player = this.add.rectangle(PLAYER_X, INITIAL_GROUND_Y - 25, 82, 50, 0xffffff, 0);
         this.physics.add.existing(this.player);
         this.player.body.setCollideWorldBounds(false);
@@ -80,6 +132,7 @@ export class Game extends Scene {
         const startY = this.platforms.length
             ? this.platforms[this.platforms.length - 1].endY
             : topY;
+
         for (let index = 0; index < segmentCount; index++) {
             const segmentX = x + index * segmentWidth;
             const actualWidth = Math.min(segmentWidth + 2, width - index * segmentWidth);
@@ -91,43 +144,47 @@ export class Game extends Scene {
                 segmentTopY + segmentHeight / 2,
                 actualWidth,
                 segmentHeight,
-                0x44332f
-            );
+                PALETTE.sandMain
+            ).setAlpha(0);
+
             this.physics.add.existing(ground, true);
             this.platformGroup.add(ground);
             segments.push(ground);
         }
+
         this.platforms.push({ x, width, topY: startY, endY: topY, segments });
     }
 
     createHud() {
         this.hudPanel = this.add.graphics().setDepth(20);
-        this.hudPanel.fillStyle(0x181711, 0.9);
+        this.hudPanel.fillStyle(0x1b0907, 0.92);
         this.hudPanel.fillRoundedRect(20, 18, 445, 76, 16);
-        this.hudPanel.lineStyle(1, 0xa2844f, 0.75);
+        this.hudPanel.lineStyle(1.5, 0xc4905e, 0.8);
         this.hudPanel.strokeRoundedRect(20, 18, 445, 76, 16);
 
         this.nameText = this.add.text(40, 28, this.playerName.toUpperCase(), {
             fontFamily: 'Arial, sans-serif',
             fontSize: '13px',
             fontStyle: 'bold',
-            color: '#91a5b2',
+            color: '#e5b98a',
             letterSpacing: 2
         }).setDepth(21);
+
         this.statsText = this.add.text(40, 51, '', {
             fontFamily: 'Arial, sans-serif',
             fontSize: '17px',
             fontStyle: 'bold',
-            color: '#fff2d6'
+            color: '#fff4e6'
         }).setDepth(21);
 
         this.add.text(490, 28, 'DUSTY', {
             fontFamily: 'Arial, sans-serif',
             fontSize: '15px',
             fontStyle: 'bold',
-            color: '#e5c27d',
+            color: '#e6b07e',
             letterSpacing: 1
         }).setOrigin(0.5).setDepth(21);
+
         this.updateHud();
     }
 
@@ -136,49 +193,56 @@ export class Game extends Scene {
             fontFamily: 'Arial, sans-serif',
             fontSize: '10px',
             fontStyle: 'bold',
-            color: '#cad2d8'
+            color: '#f3d8bc'
         }).setOrigin(0.5).setDepth(20);
+
         this.add.text(882, 477, 'DISPARAR', {
             fontFamily: 'Arial, sans-serif',
             fontSize: '10px',
             fontStyle: 'bold',
-            color: '#cad2d8'
+            color: '#f3d8bc'
         }).setOrigin(0.5).setDepth(20);
 
         this.jumpButton = this.makeActionButton(76, 435, '↑', () => this.jump());
         this.fireButton = this.makeActionButton(882, 435, '●', () => this.shoot(850, this.player.y));
+
         this.ammoText = this.add.text(882, 361, '', {
             fontFamily: 'Arial, sans-serif',
             fontSize: '12px',
             fontStyle: 'bold',
-            color: '#f1d48b'
+            color: '#f4c78e'
         }).setOrigin(0.5).setDepth(21);
+
         this.ammoGraphics = this.add.graphics().setDepth(21);
 
-        this.pauseButton = this.add.circle(914, 46, 22, 0x202a33, 0.95)
-            .setStrokeStyle(1, 0x8795a0, 0.8)
+        this.pauseButton = this.add.circle(914, 46, 22, 0x38120e, 0.95)
+            .setStrokeStyle(1.5, 0xc4905e, 0.85)
             .setInteractive({ useHandCursor: true })
             .setDepth(22);
+
         this.add.text(914, 46, 'Ⅱ', {
             fontFamily: 'Arial, sans-serif',
             fontSize: '17px',
             fontStyle: 'bold',
             color: '#ffffff'
         }).setOrigin(0.5).setDepth(23);
+
         this.pauseButton.on('pointerdown', () => this.pauseGame());
     }
 
     makeActionButton(x, y, label, callback) {
-        const button = this.add.circle(x, y, 31, 0x202a33, 0.88)
-            .setStrokeStyle(2, 0x91a5b2, 0.8)
+        const button = this.add.circle(x, y, 31, 0x38120e, 0.9)
+            .setStrokeStyle(2, 0xc4905e, 0.85)
             .setInteractive({ useHandCursor: true })
             .setDepth(20);
+
         this.add.text(x, y, label, {
             fontFamily: 'Arial, sans-serif',
             fontSize: label === '↑' ? '26px' : '17px',
             fontStyle: 'bold',
-            color: '#fff2d6'
+            color: '#fff4e6'
         }).setOrigin(0.5).setDepth(21);
+
         button.on('pointerdown', callback);
         return button;
     }
@@ -206,63 +270,21 @@ export class Game extends Scene {
 
     drawCave() {
         const cave = this.add.graphics().setDepth(-10);
-        cave.fillGradientStyle(0x514735, 0x514735, 0x171a17, 0x171a17, 1);
+        cave.fillStyle(PALETTE.bgDark, 1);
         cave.fillRect(0, 0, WIDTH, HEIGHT);
-        cave.fillStyle(0x211f19, 0.72);
-        cave.fillPoints([
-            { x: 0, y: 0 },
-            { x: WIDTH, y: 0 },
-            { x: WIDTH, y: 95 },
-            { x: 840, y: 126 },
-            { x: 730, y: 111 },
-            { x: 610, y: 154 },
-            { x: 480, y: 113 },
-            { x: 350, y: 143 },
-            { x: 230, y: 106 },
-            { x: 110, y: 150 },
-            { x: 0, y: 116 }
-        ], true);
-        const rockLayer = this.add.graphics().setDepth(-8);
-        rockLayer.fillStyle(0x705d40, 0.28);
-        for (let i = 0; i < 32; i++) {
-            const x = Phaser.Math.Between(-30, WIDTH + 30);
-            const y = Phaser.Math.Between(120, 372);
-            const radius = Phaser.Math.Between(12, 50);
-            rockLayer.fillEllipse(x, y, radius * 2.2, radius);
-        }
-        rockLayer.fillStyle(0x25231d, 0.5);
-        for (let i = 0; i < 18; i++) {
-            const x = i * 57 + Phaser.Math.Between(-20, 20);
-            const y = Phaser.Math.Between(102, 144);
-            const width = Phaser.Math.Between(16, 48);
-            const length = Phaser.Math.Between(24, 80);
-            rockLayer.fillTriangle(x, y, x + width, y, x + width / 2, y + length);
+
+        // Líneas horizontales de fondo estilo tablones del boceto
+        for (let y = 26; y < HEIGHT - 60; y += 26) {
+            const isAccent = y % 78 === 0;
+            cave.lineStyle(isAccent ? 2.5 : 1.5, isAccent ? PALETTE.bgStripeBright : PALETTE.bgStripe, isAccent ? 0.65 : 0.45);
+            cave.lineBetween(0, y, WIDTH, y);
         }
 
-        this.add.rectangle(480, 538, 960, 12, 0x171711).setDepth(-1);
+        // Franja inferior cálida de fondo para acompañar la arena
+        cave.fillStyle(PALETTE.sandDark, 0.35);
+        cave.fillRect(0, INITIAL_GROUND_Y - 10, WIDTH, HEIGHT - INITIAL_GROUND_Y + 10);
+
         this.rocks = [];
-        for (let i = 0; i < 6; i++) {
-            const rock = this.add.graphics().setDepth(0);
-            rock.fillStyle(0x493d2d, 0.85);
-            rock.fillRoundedRect(-8, 0, 16, 236, 6);
-            rock.fillRoundedRect(-23, -8, 46, 17, 6);
-            rock.fillStyle(0x665437, 0.85);
-            rock.fillRoundedRect(-5, 3, 5, 223, 2);
-            rock.fillStyle(0x493d2d, 0.95);
-            rock.fillRoundedRect(-112, -10, 224, 13, 5);
-            rock.lineStyle(7, 0x493d2d, 0.9);
-            rock.lineBetween(-100, 0, -7, 72);
-            rock.lineBetween(100, 0, 7, 72);
-            rock.lineStyle(2, 0x756345, 0.8);
-            rock.lineBetween(-103, 1, -8, 72);
-            rock.lineBetween(97, 1, 8, 72);
-            rock.fillStyle(0xf0b657, 0.8);
-            rock.fillCircle(48, 23, 4);
-            rock.fillStyle(0xffc95f, 0.12);
-            rock.fillCircle(48, 23, 24);
-            rock.setPosition(i * 220 + 35, 162);
-            this.rocks.push(rock);
-        }
         this.trackGraphics = this.add.graphics().setDepth(3);
         this.oreGraphics = this.add.graphics().setDepth(2);
     }
@@ -270,17 +292,35 @@ export class Game extends Scene {
     update(time, delta) {
         if (this.isGameOver) return;
 
+        if (!this.wasGrounded && this.player.body.blocked.down) {
+            this.wasGrounded = true;
+            this.sound.play('carrito_aterrizar', { volume: 0.5 });
+        }
+
         this.elapsed += delta / 1000;
-        this.speed = Math.min(210 + this.elapsed * 2.2, 390);
+
+        // Dificultad progresiva
+        this.difficultyLevel = Math.min(
+            Math.floor(this.elapsed / 20),
+            5
+        );
+
+        this.difficulty = this.difficultyLevel / 5;
+
+        // Velocidad progresiva del escenario
+        this.speed = 210 + (this.difficultyLevel * 28);
+
         this.wheelRotation += delta * (this.speed / 130);
         this.updateScenery(delta);
 
         if (Phaser.Input.Keyboard.JustDown(this.jumpKey) || Phaser.Input.Keyboard.JustDown(this.keys.up)) {
             this.jump();
         }
+
         if (Phaser.Input.Keyboard.JustDown(this.fireKey)) {
             this.shoot(WIDTH, this.player.y - 20);
         }
+
         if (this.pauseKeys.some((key) => Phaser.Input.Keyboard.JustDown(key))) {
             this.pauseGame();
             return;
@@ -306,6 +346,7 @@ export class Game extends Scene {
                 ground.body.updateFromGameObject();
             });
         });
+
         this.platforms = this.platforms.filter((platform) => {
             if (platform.x + platform.width < -40) {
                 platform.segments.forEach((ground) => ground.destroy());
@@ -316,8 +357,13 @@ export class Game extends Scene {
 
         const lastPlatform = this.platforms[this.platforms.length - 1];
         if (lastPlatform && lastPlatform.x + lastPlatform.width < WIDTH + 280) {
-            const nextWidth = Phaser.Math.Between(520, 670) - Math.min(65, this.elapsed * 0.8);
-            const gap = Phaser.Math.Between(105, 132);
+            // Las plataformas se acortan progresivamente
+            const nextWidth = Phaser.Math.Between(520, 670)
+                - (this.difficulty * 45);
+
+            // Los huecos se vuelven más grandes progresivamente
+            const gap = Phaser.Math.Between(105, 132)
+                + (this.difficulty * 30);
             const nextX = lastPlatform.x + lastPlatform.width + gap;
             const nextTopY = Phaser.Math.Clamp(
                 lastPlatform.endY + Phaser.Math.Between(-28, 28),
@@ -326,6 +372,7 @@ export class Game extends Scene {
             );
             this.createPlatform(nextX, nextWidth, nextTopY);
         }
+
         this.drawTrack();
     }
 
@@ -333,11 +380,14 @@ export class Game extends Scene {
         const graphics = this.trackGraphics;
         graphics.clear();
         this.oreGraphics.clear();
-        this.platforms.forEach(({ x, width, topY, endY }) => {
+
+        this.platforms.forEach(({ x, width, topY, endY }, platformIdx) => {
             const left = x;
             const right = x + width;
             const topAt = (position) => Phaser.Math.Linear(topY, endY, (position - left) / width);
-            graphics.fillStyle(0x72583a, 1);
+
+            // Suelo de arena cálida del boceto
+            graphics.fillStyle(PALETTE.sandMain, 1);
             graphics.beginPath();
             graphics.moveTo(left, topAt(left));
             graphics.lineTo(right, topAt(right));
@@ -345,26 +395,34 @@ export class Game extends Scene {
             graphics.lineTo(left, HEIGHT + 45);
             graphics.closePath();
             graphics.fillPath();
-            graphics.lineStyle(4, 0x99805a, 0.85);
-            graphics.lineBetween(left, topAt(left), right, topAt(right));
-            graphics.lineStyle(5, 0x6e7470, 1);
-            graphics.lineBetween(left, topAt(left) - 5, right, topAt(right) - 5);
-            graphics.lineStyle(2, 0xc2b895, 0.8);
-            graphics.lineBetween(left, topAt(left) + 3, right, topAt(right) + 3);
-            graphics.lineStyle(4, 0x443d32, 1);
-            graphics.lineBetween(left, topAt(left) + 13, right, topAt(right) + 13);
-            for (let position = left + 12; position < right - 3; position += 34) {
+
+            // Sombra sutil bajo la vía
+            graphics.fillStyle(PALETTE.sandDark, 0.75);
+            graphics.fillRect(left, topAt(left) + 22, width, 16);
+
+            // Durmientes verticales grises entre los rieles
+            for (let position = left + 10; position < right - 10; position += 36) {
                 const y = topAt(position);
-                graphics.fillStyle(0x665744, 1);
-                graphics.fillRoundedRect(position, y + 13, 6, 20, 2);
+                graphics.fillStyle(PALETTE.railGrey, 1);
+                graphics.fillRect(position, y - 4, 14, 24);
+                graphics.lineStyle(1.5, PALETTE.railDark, 1);
+                graphics.strokeRect(position, y - 4, 14, 24);
             }
-            this.oreGraphics.fillStyle(0x9a7848, 0.72);
-            for (let position = left + 22; position < right - 16; position += 52) {
-                const y = topAt(position) + 32 + ((Math.floor(position / 52) % 3) * 13);
-                this.oreGraphics.fillTriangle(position, y, position + 13, y - 5, position + 21, y + 3);
-                this.oreGraphics.fillStyle(0x55452f, 0.8);
-                this.oreGraphics.fillCircle(position + 32, y + 10, 3);
-                this.oreGraphics.fillStyle(0x9a7848, 0.72);
+
+            // Riel superior e inferior grises como en el boceto
+            graphics.lineStyle(6, PALETTE.railGrey, 1);
+            graphics.lineBetween(left, topAt(left) - 4, right, topAt(right) - 4);
+            graphics.lineBetween(left, topAt(left) + 16, right, topAt(right) + 16);
+
+            graphics.lineStyle(1.5, PALETTE.railDark, 1);
+            graphics.lineBetween(left, topAt(left) - 7, right, topAt(right) - 7);
+            graphics.lineBetween(left, topAt(left) + 19, right, topAt(right) + 19);
+
+            // Detalles de roca/señalización cálida en el suelo
+            this.oreGraphics.fillStyle(PALETTE.hazardRed, 0.85);
+            for (let position = left + 90 + (platformIdx % 2) * 60; position < right - 60; position += 210) {
+                const y = topAt(position) + 52;
+                this.oreGraphics.fillTriangle(position, y - 16, position - 16, y + 12, position + 16, y + 12);
             }
         });
     }
@@ -386,102 +444,144 @@ export class Game extends Scene {
             ? (Math.floor(this.elapsed * 16) % 2 ? 0.35 : 1)
             : 1);
 
-        graphics.fillStyle(0x171614, 0.42);
-        graphics.fillEllipse(0, 31, 112, 14);
-        graphics.fillStyle(0x211d18, 1);
-        graphics.fillCircle(-31, 18, 14);
-        graphics.fillCircle(31, 18, 14);
-        graphics.fillStyle(0x8c8170, 1);
-        graphics.fillCircle(-31, 18, 8);
-        graphics.fillCircle(31, 18, 8);
-        graphics.lineStyle(2, 0x403d37, 1);
-        for (const x of [-31, 31]) {
-            const spokeX = Math.cos(this.wheelRotation) * 5;
-            const spokeY = Math.sin(this.wheelRotation) * 5;
-            graphics.lineBetween(x - spokeX, 17 - spokeY, x + spokeX, 17 + spokeY);
-            graphics.lineBetween(x + spokeY, 17 - spokeX, x - spokeY, 17 + spokeX);
-        }
-        graphics.fillStyle(0x51483a, 1);
-        graphics.fillRoundedRect(-48, -12, 96, 29, 4);
-        graphics.fillStyle(0x9a8b70, 1);
-        graphics.fillRoundedRect(-48, -12, 5, 29, 2);
-        graphics.fillRoundedRect(43, -12, 5, 29, 2);
-        graphics.fillStyle(0x82755f, 1);
-        graphics.fillRoundedRect(-44, -15, 88, 8, 3);
-        graphics.fillStyle(0x302a22, 1);
-        graphics.fillRoundedRect(-38, -7, 76, 18, 2);
-        graphics.fillStyle(0x88754e, 1);
-        graphics.fillTriangle(-33, -8, -16, -24, 0, -8);
-        graphics.fillStyle(0xb59a65, 1);
-        graphics.fillTriangle(-13, -8, 5, -20, 23, -8);
-        graphics.fillStyle(0x786344, 1);
-        graphics.fillTriangle(10, -8, 25, -19, 36, -8);
-        graphics.lineStyle(3, 0xc0ad83, 1);
-        graphics.lineBetween(-41, -11, 41, -11);
-        graphics.lineStyle(2, 0x332c22, 1);
-        graphics.lineBetween(-39, 3, 39, 3);
-        graphics.fillStyle(0xd0bd91, 1);
-        for (const x of [-39, 39]) {
-            for (const y of [-7, 9]) graphics.fillCircle(x, y, 1.5);
+        // Ruedas con rayos oscuros estilo boceto
+        for (const wheelX of [-26, 26]) {
+            const wheelY = 18;
+            graphics.fillStyle(PALETTE.cartRim, 1);
+            graphics.fillCircle(wheelX, wheelY, 15);
+
+            graphics.lineStyle(2.5, PALETTE.spokeDark, 1);
+            for (let i = 0; i < 4; i++) {
+                const angle = this.wheelRotation + (i * Math.PI) / 4;
+                const dx = Math.cos(angle) * 13;
+                const dy = Math.sin(angle) * 13;
+                graphics.lineBetween(wheelX - dx, wheelY - dy, wheelX + dx, wheelY + dy);
+            }
         }
 
+        // Cuerpo de vagoneta gris oscuro con borde superior acampanado
+        graphics.fillStyle(PALETTE.cartBody, 1);
+        graphics.beginPath();
+        graphics.moveTo(-46, -14);
+        graphics.lineTo(48, -14);
+        graphics.lineTo(38, 12);
+        graphics.lineTo(-36, 12);
+        graphics.closePath();
+        graphics.fillPath();
+
+        graphics.lineStyle(2, PALETTE.cartRim, 1);
+        graphics.strokePath();
+
+        // Minero: sombrero canela, rostro cálido y camisa roja a cuadros
         const miner = this.minerGraphics;
         miner.clear();
         miner.setPosition(this.player.x, this.player.y);
         miner.setAlpha(graphics.alpha);
-        miner.fillStyle(0x283b32, 1);
-        miner.fillRoundedRect(-15, -40, 26, 24, 6);
-        miner.fillStyle(0xa9824f, 1);
-        miner.fillCircle(-2, -48, 10);
-        miner.fillStyle(0xead08a, 1);
-        miner.fillRoundedRect(-14, -58, 24, 7, 3);
-        miner.fillStyle(0xf0bf50, 1);
-        miner.fillRoundedRect(-5, -63, 6, 5, 2);
-        miner.fillStyle(0xe4c38d, 1);
-        miner.fillCircle(5, -49, 1.5);
-        miner.fillStyle(0x80563c, 1);
-        miner.fillRoundedRect(-11, -22, 13, 13, 3);
-        miner.fillRoundedRect(1, -24, 13, 7, 3);
-        miner.lineStyle(5, 0xa9824f, 1);
-        miner.lineBetween(8, -23, 18, -28);
+
+        // Camisa roja base
+        miner.fillStyle(PALETTE.shirtRed, 1);
+        miner.fillRoundedRect(-14, -36, 26, 22, 4);
+
+        // Cuadros claros sobre la camisa
+        miner.lineStyle(1.5, PALETTE.shirtCheck, 0.85);
+        for (let cx = -11; cx <= 9; cx += 6) {
+            miner.lineBetween(cx, -35, cx, -15);
+        }
+        for (let cy = -33; cy <= -17; cy += 6) {
+            miner.lineBetween(-13, cy, 11, cy);
+        }
+
+        // Cabeza y bigote
+        miner.fillStyle(PALETTE.skinWarm, 1);
+        miner.fillCircle(-1, -45, 9);
+        miner.fillStyle(0x7c3f24, 1);
+        miner.fillRoundedRect(-2, -43, 10, 4, 2);
+
+        // Sombrero de ala ancha color canela
+        miner.fillStyle(PALETTE.hatTan, 1);
+        miner.fillRoundedRect(-18, -53, 34, 5, 2);
+        miner.fillRoundedRect(-10, -61, 16, 9, 3);
+
+        // Brazo y escopeta/arma
         const gunAngle = this.weaponAngle ?? 0;
-        const gunStartX = 15;
-        const gunStartY = -30;
-        const gunEndX = gunStartX + Math.cos(gunAngle) * 27;
-        const gunEndY = gunStartY + Math.sin(gunAngle) * 27;
-        miner.lineStyle(7, 0x3c3931, 1);
+        const gunStartX = 8;
+        const gunStartY = -27;
+        const gunEndX = gunStartX + Math.cos(gunAngle) * 26;
+        const gunEndY = gunStartY + Math.sin(gunAngle) * 26;
+
+        miner.lineStyle(6, PALETTE.skinWarm, 1);
+        miner.lineBetween(2, -26, gunStartX, gunStartY);
+
+        miner.lineStyle(6, 0x2c2a29, 1);
         miner.lineBetween(gunStartX, gunStartY, gunEndX, gunEndY);
-        miner.lineStyle(3, 0x9a8d70, 1);
-        miner.lineBetween(gunStartX, gunStartY - 2, gunEndX, gunEndY - 2);
-        miner.fillStyle(0x5b4632, 1);
-        miner.fillRect(gunStartX - 6, gunStartY - 3, 8, 7);
+        miner.lineStyle(2.5, 0x8f5b38, 1);
+        miner.lineBetween(gunStartX, gunStartY, gunStartX + Math.cos(gunAngle) * 10, gunStartY + Math.sin(gunAngle) * 10);
+
         if (this.muzzleUntil > this.time.now) {
-            miner.fillStyle(0xffd06f, 0.9);
-            miner.fillCircle(gunEndX, gunEndY - 2, 5);
+            miner.fillStyle(0xffd06f, 0.95);
+            miner.fillCircle(gunEndX, gunEndY, 5);
         }
     }
 
     updateBirds(delta) {
-        const difficulty = Math.min(this.elapsed / 95, 1);
-        this.birdTimer.delay = Math.max(1050, 2500 - this.elapsed * 18);
+        // Menor intervalo entre apariciones conforme aumenta la dificultad
+        this.birdTimer.delay = 2500 - (this.difficulty * 900);
+
         this.birds.forEach((bird) => {
-            bird.body.x -= (this.speed + 60 + difficulty * 40) * (delta / 1000);
+            bird.body.x -= (
+                this.speed + 60 + this.difficulty * 60
+            ) * (delta / 1000);
             bird.body.body.updateFromGameObject();
             bird.phase += delta * 0.012;
+
             bird.visual.clear();
             bird.visual.setPosition(bird.body.x, bird.body.y);
-            const wing = Math.sin(bird.phase) * 8;
-            bird.visual.fillStyle(0x242d32, 1);
-            bird.visual.fillEllipse(0, 0, 31, 19);
-            bird.visual.fillStyle(0x39464b, 1);
-            bird.visual.fillTriangle(-5, 0, -21, -wing - 4, -15, 11);
-            bird.visual.fillStyle(0x39464b, 1);
-            bird.visual.fillTriangle(-2, 0, 12, wing - 5, 9, 9);
-            bird.visual.fillStyle(0xe4ae5e, 1);
-            bird.visual.fillTriangle(13, -2, 24, 1, 13, 4);
-            bird.visual.fillStyle(0xf4d785, 1);
-            bird.visual.fillCircle(8, -4, 2);
+            const wing = Math.sin(bird.phase) * 7;
+
+            // Alas moradas con borde azul del boceto
+            bird.visual.fillStyle(PALETTE.batWing, 1);
+            bird.visual.lineStyle(2.5, PALETTE.batWingEdge, 1);
+
+            // Ala izquierda
+            bird.visual.beginPath();
+            bird.visual.moveTo(-10, -2);
+            bird.visual.lineTo(-26, -16 - wing);
+            bird.visual.lineTo(-30, -4 - wing * 0.5);
+            bird.visual.lineTo(-22, 3 - wing * 0.4);
+            bird.visual.lineTo(-27, 11 + wing * 0.3);
+            bird.visual.lineTo(-10, 5);
+            bird.visual.closePath();
+            bird.visual.fillPath();
+            bird.visual.strokePath();
+
+            // Ala derecha
+            bird.visual.beginPath();
+            bird.visual.moveTo(10, -2);
+            bird.visual.lineTo(26, -16 - wing);
+            bird.visual.lineTo(30, -4 - wing * 0.5);
+            bird.visual.lineTo(22, 3 - wing * 0.4);
+            bird.visual.lineTo(27, 11 + wing * 0.3);
+            bird.visual.lineTo(10, 5);
+            bird.visual.closePath();
+            bird.visual.fillPath();
+            bird.visual.strokePath();
+
+            // Cuerpo y orejas azules
+            bird.visual.fillStyle(PALETTE.batBlue, 1);
+            bird.visual.fillCircle(0, 0, 14);
+            bird.visual.fillTriangle(-11, -7, -14, -18, -3, -12);
+            bird.visual.fillTriangle(11, -7, 14, -18, 3, -12);
+
+            // Ojos oscuros y colmillos blancos
+            bird.visual.fillStyle(0x0b1021, 1);
+            bird.visual.fillCircle(-5, -3, 2.5);
+            bird.visual.fillCircle(5, -3, 2.5);
+
+            bird.visual.fillStyle(PALETTE.fangWhite, 1);
+            bird.visual.fillTriangle(-7, 4, -3, 4, -5, 12);
+            bird.visual.fillTriangle(3, 4, 7, 4, 5, 12);
         });
+
         this.birds = this.birds.filter((bird) => {
             if (bird.body.x < -60) {
                 bird.body.destroy();
@@ -512,15 +612,21 @@ export class Game extends Scene {
         this.birdGroup.add(body);
         const visual = this.add.graphics().setDepth(6);
         this.birds.push({ body, visual, phase: Math.random() * Math.PI * 2 });
+        this.sound.play('enemigo_volar', { volume: 0.25 });
     }
 
     jump() {
         if (!this.player?.body || !this.player.body.blocked.down) return;
+
         this.player.body.setVelocityY(-650);
+        this.wasGrounded = false;
+
+        this.sound.play('carrito_salta', { volume: 0.5 });
     }
 
     shoot(targetX, targetY) {
         if (this.isGameOver || this.ammo <= 0) return;
+        this.sound.play('disparo_jugador', { volume: 0.4 });
         this.weaponAngle = Phaser.Math.Clamp(
             Phaser.Math.Angle.Between(this.player.x, this.player.y - 30, targetX, targetY),
             -Math.PI * 0.68,
@@ -590,6 +696,7 @@ export class Game extends Scene {
         bird.visual.destroy();
 
         this.lives = Math.max(0, this.lives - 1);
+        this.sound.play('jugador_daño', { volume: 0.6 });
         this.invulnerableUntil = this.elapsed * 1000 + 1300;
         this.cameras.main.shake(180, 0.008);
         this.updateHud();
@@ -601,6 +708,13 @@ export class Game extends Scene {
         const seconds = Math.floor(this.elapsed);
         const currentScore = seconds * 10 + this.lives * 100 + this.birdsDefeated * 25;
         const hearts = '♥'.repeat(this.lives) + '♡'.repeat(3 - this.lives);
+
+        this.statsText.setText(`${hearts}   ${this.formatTime(seconds)}   ${currentScore} PTS`);
+
+        this.difficultyText?.setText(
+            `PELIGRO ${this.difficultyLevel + 1}/6`
+        );
+        
         this.statsText.setText(`${hearts}   ${this.formatTime(seconds)}   ${currentScore} PTS`);
         if (this.ammoText) {
             this.ammoText.setText(`BALAS ${this.ammo}/${this.ammoMax}`);
@@ -631,6 +745,7 @@ export class Game extends Scene {
     }
 
     pauseGame() {
+        this.pauseAudio();
         this.scene.pause();
         this.scene.launch('Pause');
     }
@@ -638,6 +753,7 @@ export class Game extends Scene {
     endGame() {
         if (this.isGameOver) return;
         this.isGameOver = true;
+        //this.shutdownGame();
         const time = Math.floor(this.elapsed);
         const score = 10 * time + 100 * this.lives + 25 * this.birdsDefeated;
         this.scene.start('GameOver', {
@@ -655,8 +771,15 @@ export class Game extends Scene {
             this.pointerShootHandler = null;
         }
         this.birdTimer?.remove();
+        this.birdTimer = null;
         this.reloadTimer?.remove();
         this.reloadTimer = null;
         this.reloadAt = null;
+
+        this.music?.stop();
+        this.cartSound?.stop();
+
+        this.music?.destroy();
+        this.cartSound?.destroy();
     }
 }
